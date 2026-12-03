@@ -82,6 +82,9 @@ installers can install WebView2 if it's missing; the portable exe can't.
   leaves the rendered range, so the page jumped up by that widget's height near
   the end. `src-tauri/src/scroll_guard.js` keeps a short-lived minimum height on
   the editor content so these one-frame shrinks never reach the scroller.
+* The AppImage keeps its browser data in `~/.local/share/dev.local.sbviewer/appimage-webkit-<version>`,
+  one folder per bundled WebKitGTK version: an older WebKit cannot open
+  IndexedDB files a newer one wrote, which would stop the SilverBullet client.
 * The AppImage embeds the server in the app binary (like the portable exe) and
   unpacks it to `~/.cache/dev.local.sbviewer` on first launch: the AppImage
   tooling runs `patchelf` on bundled executables, which breaks the statically

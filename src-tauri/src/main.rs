@@ -124,15 +124,18 @@ fn create_window(app: &AppHandle, server: Shared) -> tauri::Result<WebviewWindow
     let nav_server = server.clone();
     let nav_app = app.clone();
     let popup_app = app.clone();
+    #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
     let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()));
-    // An AppImage bundles its own (often older) WebKitGTK. An older WebKit
-    // can't open IndexedDB files a newer one wrote ("Unable to establish IDB
-    // database file"), which breaks the SilverBullet client if the .deb or
-    // another build with the system WebKit used the shared data folder
-    // before. Give the AppImage its own browser data folder.
+    // An AppImage bundles its own WebKitGTK, and different AppImages (or
+    // the .deb, which uses the system's) bundle different versions. An older
+    // WebKit can't open IndexedDB files a newer one wrote ("Unable to
+    // establish IDB database file"), and the SilverBullet client then fails
+    // to boot. So an AppImage keeps its browser data in a folder per WebKit
+    // version. (It only holds the client's cache and UI preferences.)
+    #[cfg(target_os = "linux")]
     if std::env::var_os("APPIMAGE").is_some() {
         if let Ok(dir) = app.path().app_local_data_dir() {
-            builder = builder.data_directory(dir.join("appimage-webview"));
+            builder = builder.data_directory(dir.join(format!("appimage-webkit-{}", webkit_version())));
         }
     }
     builder
@@ -158,6 +161,20 @@ fn create_window(app: &AppHandle, server: Shared) -> tauri::Result<WebviewWindow
             tauri::webview::NewWindowResponse::Deny
         })
         .build()
+}
+
+/// The runtime WebKitGTK version, e.g. "2.50.4".
+#[cfg(target_os = "linux")]
+fn webkit_version() -> String {
+    // SAFETY: plain getters without arguments or preconditions.
+    unsafe {
+        format!(
+            "{}.{}.{}",
+            webkit2gtk_sys::webkit_get_major_version(),
+            webkit2gtk_sys::webkit_get_minor_version(),
+            webkit2gtk_sys::webkit_get_micro_version()
+        )
+    }
 }
 
 /// `SB_VIEWER_DEBUG=1`: print the page's console messages to stderr/stdout
