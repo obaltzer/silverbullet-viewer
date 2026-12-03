@@ -1,0 +1,98 @@
+name: build
+
+on:
+  workflow_dispatch:
+    inputs:
+      silverbullet_version:
+        description: SilverBullet release whose server to bundle (3.0.1 or later)
+        default: "3.0.1"
+  push:
+    tags: ["v*"]
+
+env:
+  SILVERBULLET_VERSION: ${{ inputs.silverbullet_version || '3.0.1' }}
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+          - os: ubuntu-22.04 # older glibc, so the AppImage runs on more distros
+            target: x86_64-unknown-linux-gnu
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: macos-latest # Intel build, cross-compiled on Apple Silicon
+            target: x86_64-apple-darwin
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+          key: ${{ matrix.target }}
+
+      - name: Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+
+      - name: Download SilverBullet server ${{ env.SILVERBULLET_VERSION }}
+        run: scripts/prepare-sidecar.sh --release "$SILVERBULLET_VERSION" --target ${{ matrix.target }}
+
+      - run: npm ci
+
+      - name: Build app
+        run: npx tauri build --target ${{ matrix.target }}
+
+      # Single-file portable .exe: the server is embedded and unpacked to
+      # %LOCALAPPDATA% on first launch. Built after the installers, so
+      # overwriting the app executable in target/ doesn't affect them.
+      - name: Build portable exe
+        if: runner.os == 'Windows'
+        run: npx tauri build --target ${{ matrix.target }} --no-bundle --features embed-server
+
+      - name: Collect packages as sb_viewer_<version>_<arch>.<ext>
+        run: scripts/collect-artifacts.sh --target ${{ matrix.target }} ${{ runner.os == 'Windows' && '--portable' || '' }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sb_viewer-${{ matrix.target }}
+          if-no-files-found: error
+          path: dist/*
+
+  # On a v* tag: collect every installer into a draft GitHub Release.
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          files: dist/*
+          body: |
+            Bundles the SilverBullet ${{ env.SILVERBULLET_VERSION }} server (MIT).
+            Builds are unsigned: on macOS right-click → Open the first time; on Windows click through SmartScreen.

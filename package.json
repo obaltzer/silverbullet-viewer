@@ -1,0 +1,16 @@
+{
+  "name": "sb-viewer",
+  "version": "1.0.0",
+  "description": "Read-only desktop viewer for SilverBullet spaces",
+  "scripts": {
+    "sidecar": "scripts/prepare-sidecar.sh",
+    "dev": "tauri dev",
+    "build": "tauri build"
+  },
+  "license": "MIT",
+  "type": "commonjs",
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  },
+  "private": true
+}
