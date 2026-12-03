@@ -72,6 +72,9 @@ installers can install WebView2 if it's missing; the portable exe can't.
 
 ## Notes
 
+* Troubleshooting: run with `SB_VIEWER_DEBUG=1` to print the page's console
+  messages to the terminal and enable "Inspect Element" (Linux).
+
 * Linux: the app sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` (unless you set it), to
   avoid WebKitGTK's blank-window bug on some GPU drivers.
 * Scroll jumps: WebKit (Linux and macOS) clamps the scroll position when the

@@ -66,7 +66,10 @@ fn main() {
             _ => {}
         })
         .setup(move |app| {
-            create_window(app.handle(), server.clone())?;
+            let window = create_window(app.handle(), server.clone())?;
+            if std::env::var_os("SB_VIEWER_DEBUG").is_some() {
+                enable_debugging(&window);
+            }
             match initial_folder(app.handle()) {
                 Some(folder) => open_space(app.handle(), folder),
                 None => pick_folder(app.handle()),
@@ -144,6 +147,21 @@ fn create_window(app: &AppHandle, server: Shared) -> tauri::Result<WebviewWindow
             tauri::webview::NewWindowResponse::Deny
         })
         .build()
+}
+
+/// `SB_VIEWER_DEBUG=1`: print the page's console messages to stderr/stdout
+/// and allow "Inspect Element" (Linux; WebKitGTK).
+fn enable_debugging(window: &WebviewWindow) {
+    #[cfg(target_os = "linux")]
+    let _ = window.with_webview(|wv| {
+        use webkit2gtk::{SettingsExt, WebViewExt};
+        if let Some(settings) = wv.inner().settings() {
+            settings.set_enable_write_console_messages_to_stdout(true);
+            settings.set_enable_developer_extras(true);
+        }
+    });
+    #[cfg(not(target_os = "linux"))]
+    let _ = window;
 }
 
 fn is_internal(url: &Url, server: &Shared) -> bool {
