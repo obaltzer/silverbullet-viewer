@@ -124,7 +124,18 @@ fn create_window(app: &AppHandle, server: Shared) -> tauri::Result<WebviewWindow
     let nav_server = server.clone();
     let nav_app = app.clone();
     let popup_app = app.clone();
-    WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
+    let mut builder = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()));
+    // An AppImage bundles its own (often older) WebKitGTK. An older WebKit
+    // can't open IndexedDB files a newer one wrote ("Unable to establish IDB
+    // database file"), which breaks the SilverBullet client if the .deb or
+    // another build with the system WebKit used the shared data folder
+    // before. Give the AppImage its own browser data folder.
+    if std::env::var_os("APPIMAGE").is_some() {
+        if let Ok(dir) = app.path().app_local_data_dir() {
+            builder = builder.data_directory(dir.join("appimage-webview"));
+        }
+    }
+    builder
         .title("SB Viewer")
         .inner_size(1200.0, 850.0)
         .min_inner_size(400.0, 300.0)
