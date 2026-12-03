@@ -79,6 +79,10 @@ installers can install WebView2 if it's missing; the portable exe can't.
   leaves the rendered range, so the page jumped up by that widget's height near
   the end. `src-tauri/src/scroll_guard.js` keeps a short-lived minimum height on
   the editor content so these one-frame shrinks never reach the scroller.
+* The AppImage embeds the server in the app binary (like the portable exe) and
+  unpacks it to `~/.cache/dev.local.sbviewer` on first launch: the AppImage
+  tooling runs `patchelf` on bundled executables, which breaks the statically
+  linked SilverBullet release binary.
 * Spaces must use the SilverBullet 3.x layout: `space-lua`/`space-style` only
   run from pages under `Library/`, and the config page is `Library/Config`.
 * The SilverBullet UI runs as a remote `http://127.0.0.1` origin and gets no

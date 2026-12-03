@@ -18,7 +18,9 @@ while [ $# -gt 0 ]; do
   shift
 done
 
-VERSION="$(node -p "require('$HERE/src-tauri/tauri.conf.json').version")"
+# (sed, not node: on Windows, Git Bash paths like /d/a/... don't resolve in node)
+VERSION="$(sed -n 's/^  "version": *"\([^"]*\)".*/\1/p' "$HERE/src-tauri/tauri.conf.json" | head -1)"
+[ -n "$VERSION" ] || { echo "no version in tauri.conf.json" >&2; exit 1; }
 case "$TRIPLE" in
   x86_64-*) ARCH=x86_64 ;;
   aarch64-*) ARCH=aarch64 ;;

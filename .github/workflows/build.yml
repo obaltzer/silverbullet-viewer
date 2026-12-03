@@ -59,7 +59,16 @@ jobs:
       - run: npm ci
 
       - name: Build app
-        run: npx tauri build --target ${{ matrix.target }}
+        # Linux: only the .deb here; the AppImage is built below.
+        run: npx tauri build --target ${{ matrix.target }} ${{ runner.os == 'Linux' && '--bundles deb' || '' }}
+
+      # The AppImage tool runs patchelf on every bundled executable, which
+      # corrupts the statically linked SilverBullet server (it segfaults).
+      # So the AppImage embeds the server in the app binary instead of
+      # shipping it as a separate file, and unpacks it on first launch.
+      - name: Build AppImage (server embedded)
+        if: runner.os == 'Linux'
+        run: npx tauri build --target ${{ matrix.target }} --bundles appimage --features embed-server --config '{"bundle":{"externalBin":[]}}'
 
       # Single-file portable .exe: the server is embedded and unpacked to
       # %LOCALAPPDATA% on first launch. Built after the installers, so
